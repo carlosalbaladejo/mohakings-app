@@ -159,18 +159,60 @@ tbody tr:last-child > * { border-bottom: 0; }
 .table-player { display: flex; align-items: center; gap: 8px; font: 900 15px/1.15 var(--heading); text-transform: uppercase; }
 .table-player .avatar { --tile: 29px; font-size: 10px; }
 .table-points { color: var(--accent); font-weight: 790; }
-.season-standings :is(th, td) { padding: 9px clamp(4px, 1.35vw, 12px); font-size: clamp(11px, 3.2vw, 14px); }
-.season-standings td { white-space: nowrap; text-align: right; }
-.season-standings thead th { text-align: right; }
-.season-standings thead th:nth-child(2) { text-align: left; }
+.season-wrap {
+  background: linear-gradient(150deg, #10283b, #0b1829 50%, #152d29);
+  border-color: #506075;
+}
+.season-standings { border-spacing: 2px; }
+.season-standings :is(th, td) {
+  padding: 6px clamp(3px, 1vw, 10px);
+  font-size: clamp(11px, 3vw, 15px);
+  line-height: 1.15;
+  border: 1px solid #ffffff3d;
+  border-radius: 4px;
+}
+.season-standings thead th { color: #ecf1f9; background: #1c3041; }
+.season-standings th:first-child { box-shadow: none; }
+.season-standings th[scope="row"] { white-space: normal; text-transform: uppercase; }
+.season-standings tbody :is(th, td) {
+  color: var(--metal-ink);
+  background: var(--metal);
+  font-weight: 750;
+}
+.season-standings tbody th[scope="row"] {
+  font: 900 clamp(12px, 3.4vw, 17px)/1.1 var(--heading);
+}
+.season-standings td:nth-last-child(-n + 2) { text-align: right; }
+.season-standings .stat-high { background: linear-gradient(#b8d9ab, #82b38b); color: #122618; }
+.season-standings .stat-mid { background: linear-gradient(#efe8c9, #d6d3ab); color: #282317; }
+.season-standings .stat-low { background: linear-gradient(#f0c2ae, #d89e91); color: #301e1a; }
+.season-standings .stat-neutral { background: #ced4d8; color: #222c33; }
 .season-standings .standings-zone th {
-  text-align: left;
+  position: static;
   font: 900 17px/1.1 var(--heading);
+  background: var(--metal-heading);
+  color: var(--metal-heading-ink, #fff4de);
+  padding: 6px 9px;
   text-transform: uppercase;
 }
-.zone-oro th { background: #4b351a; color: #ffe2a0; }
-.zone-plata th { background: #393442; color: #ece0f1; }
-.zone-bronce th { background: #482b25; color: #ffd1b6; }
+.zone-oro {
+  --metal: linear-gradient(#f2d587, #bc913c);
+  --metal-ink: #271a08;
+  --metal-heading: linear-gradient(110deg, #72511b, #a27728 44%, #6d4818);
+}
+.zone-plata {
+  --metal: linear-gradient(#e3eaee, #a0b1bc);
+  --metal-ink: #182630;
+  --metal-heading: linear-gradient(110deg, #d5dee4, #a7b3bd);
+  --metal-heading-ink: #151f29;
+}
+.zone-bronce {
+  --metal: linear-gradient(#aa6b42, #733b20);
+  --metal-ink: #fff3e5;
+  --metal-heading: linear-gradient(110deg, #724123, #a1663d 58%, #6b3f26);
+}
+.standings-note { color: var(--muted); font-size: 13px; }
+.standings-note a { text-decoration: underline; }
 
 .tabs {
   position: fixed; inset: auto 0 0; z-index: 5; border-top: 1px solid var(--rule);

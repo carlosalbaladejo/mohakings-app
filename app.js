@@ -110,39 +110,59 @@ function listPage() {
   </div>`;
 }
 
+function estimateMarketValue(points, matches) {
+  // Rounded linear fit to the 24 published values using unrounded points per match.
+  return matches > 0 ? Math.max(0, Math.round(15_610_000 + 1_640_000 * points / matches)) : null;
+}
+
 function rankingPage() {
-  if (league.standings) return seasonStandings(league.standings);
+  const showResults = !staticPreview && new URLSearchParams(location.search).get('origen') === 'partidos';
+  if (league.standings && !showResults) return seasonStandings(league.standings);
   const ranked = totalsAt(players, history).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'es'));
-  return `<h1>Clasificación</h1>
+  return `<h1>${showResults ? 'Partidos registrados' : 'Clasificación'}</h1>
+    ${league.standings ? `<a class="back" href="clasificacion">${icon('back', 18)} Clasificación de temporada</a>` : ''}
     <div class="table-wrap" role="region" aria-label="Clasificación de jugadores" tabindex="0">
       <table>
-        <thead><tr><th scope="col">Jugador</th><th scope="col">Puntos</th><th scope="col">Partidos</th><th scope="col">Goles</th><th scope="col">Asistencias</th><th scope="col">Precio de mercado</th></tr></thead>
+        <thead><tr><th scope="col">Jugador</th><th scope="col">Puntos</th><th scope="col">Partidos</th><th scope="col">Goles</th><th scope="col">Asistencias</th><th scope="col">Valor estimado</th></tr></thead>
         <tbody>${ranked.map(player => `<tr>
           <th scope="row"><span class="table-player">${portrait(player)}${escapeHtml(player.name)}</span></th>
-          <td class="table-points">${player.points}</td><td>${player.matches}</td><td>${player.goals}</td><td>${player.assists}</td><td>—</td>
+          <td class="table-points">${player.points}</td><td>${player.matches}</td><td>${player.goals}</td><td>${player.assists}</td>
+          <td>${formatValue(estimateMarketValue(player.points, player.matches))}</td>
         </tr>`).join('')}</tbody>
       </table>
-    </div>`;
+    </div>
+    <p class="standings-note">Valor estimado = 15,61 M€ + 1,64 M€ por punto de media. No es el valor oficial del cartel.</p>`;
+}
+
+function metricTone(value, low, high) {
+  if (value == null) return 'neutral';
+  if (value < low) return 'low';
+  return value >= high ? 'high' : 'mid';
 }
 
 function seasonStandings(groups) {
   const averageFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `<h1>Clasificación</h1>
-    <div class="table-wrap" role="region" aria-label="Clasificación de temporada" tabindex="0">
+    ${staticPreview ? '' : '<p class="standings-note">Datos del cartel 2026/27. <a href="clasificacion?origen=partidos">Ver clasificación de los partidos registrados</a></p>'}
+    <div class="table-wrap season-wrap" role="region" aria-label="Clasificación de temporada" tabindex="0">
       <table class="season-standings">
         <thead><tr>
-          <th scope="col" aria-label="Posición">#</th><th scope="col">Jugador</th>
+          <th scope="col">Jugador</th><th scope="col" aria-label="Posición">#</th>
           <th scope="col" aria-label="Partidos jugados" title="Partidos jugados">PJ</th>
           <th scope="col" aria-label="Puntos">Pts</th>
           <th scope="col" aria-label="Valor de mercado">Valor</th>
           <th scope="col" aria-label="Media de puntos por partido">Media</th>
         </tr></thead>
-        ${groups.map(({ zone, rows }) => `<tbody>
-          <tr class="standings-zone zone-${zone.toLowerCase()}"><th scope="rowgroup" colspan="6">Zona ${zone}</th></tr>
-          ${rows.map(([rank, name, matches, points, value, average]) => `<tr>
-            <td>${rank}</td><th scope="row">${escapeHtml(name)}</th><td>${matches}</td>
-            <td class="table-points">${points}</td><td>${formatValue(value)}</td><td>${averageFormat.format(average)}</td>
-          </tr>`).join('')}
+        ${groups.map(({ zone, rows }) => `<tbody class="zone-${zone.toLowerCase()}">
+          <tr class="standings-zone"><th scope="rowgroup" colspan="6">Zona ${zone}</th></tr>
+          ${rows.map(([rank, name, matches, points, recordedValue, average]) => {
+            const value = recordedValue ?? estimateMarketValue(points, matches);
+            return `<tr>
+              <th scope="row">${escapeHtml(name)}</th><td>${rank}</td><td>${matches}</td><td>${points}</td>
+              <td class="stat-${metricTone(value, 28_000_000, 34_000_000)}">${recordedValue == null && value != null ? '<abbr title="Valor estimado">≈</abbr>' : ''}${formatValue(value)}</td>
+              <td class="stat-${metricTone(average, 9, 11)}">${average == null ? '—' : averageFormat.format(average)}</td>
+            </tr>`;
+          }).join('')}
         </tbody>`).join('')}
       </table>
     </div>`;
