@@ -103,6 +103,7 @@ function listPage() {
 }
 
 function rankingPage() {
+  if (league.standings) return seasonStandings(league.standings);
   const ranked = totalsAt(players, history).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'es'));
   return `<h1>Clasificación</h1>
     <div class="table-wrap" role="region" aria-label="Clasificación de jugadores" tabindex="0">
@@ -112,6 +113,29 @@ function rankingPage() {
           <th scope="row"><span class="table-player">${portrait(player)}${escapeHtml(player.name)}</span></th>
           <td class="table-points">${player.points}</td><td>${player.matches}</td><td>${player.goals}</td><td>${player.assists}</td><td>—</td>
         </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+function seasonStandings(groups) {
+  const averageFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `<h1>Clasificación</h1>
+    <div class="table-wrap" role="region" aria-label="Clasificación de temporada" tabindex="0">
+      <table class="season-standings">
+        <thead><tr>
+          <th scope="col" aria-label="Posición">#</th><th scope="col">Jugador</th>
+          <th scope="col" aria-label="Partidos jugados" title="Partidos jugados">PJ</th>
+          <th scope="col" aria-label="Puntos">Pts</th>
+          <th scope="col" aria-label="Valor de mercado">Valor</th>
+          <th scope="col" aria-label="Media de puntos por partido">Media</th>
+        </tr></thead>
+        ${groups.map(({ zone, rows }) => `<tbody>
+          <tr class="standings-zone zone-${zone.toLowerCase()}"><th scope="rowgroup" colspan="6">Zona ${zone}</th></tr>
+          ${rows.map(([rank, name, matches, points, value, average]) => `<tr>
+            <td>${rank}</td><th scope="row">${escapeHtml(name)}</th><td>${matches}</td>
+            <td class="table-points">${points}</td><td>${formatValue(value)}</td><td>${averageFormat.format(average)}</td>
+          </tr>`).join('')}
+        </tbody>`).join('')}
       </table>
     </div>`;
 }
