@@ -92,9 +92,25 @@ Referencias oficiales: [límites de Workers](https://developers.cloudflare.com/w
 
 ## 6. Dirección visual
 
-La referencia de Sofascore es para la ergonomía: barra inferior, jerarquía clara del marcador, tipografía compacta y legible, y ficha que se recorre de arriba abajo. MohaKings tendrá sus propias pestañas, iconos, escudos, paleta y composición. Las etiquetas y los símbolos del campo serán legibles en una pantalla estrecha; los estados y las tarjetas no dependerán únicamente del color.
+### Qué tomamos de las capturas de Sofascore
 
-La dirección de arte —escudos, campo, tratamiento de los retratos y acabado de la interfaz— se concreta después de revisar las próximas capturas de Sofascore y de convocatorias. Las referencias sirven para guiar el diseño, no para reutilizar recursos ni reproducir pantallas.
+- **Jerarquía del resultado.** Fecha discreta, marcador grande y centrado entre los dos escudos. En el resumen, cada equipo tiene su propia columna, con sus goleadores y debajo sus tarjetas. Se muestran recuentos, no minutos que no se hayan registrado.
+- **Un campo que se lee de arriba abajo.** Las líneas del terreno ayudan a situar las posiciones sin competir con las caras. En MohaKings, Blanco ocupa la mitad superior y Negro la inferior, con los delanteros cerca del centro. Se mantienen las cuatro filas por lado: portero, defensas, centrocampistas y delantero.
+- **La cara como referencia.** Retrato circular, nombre debajo y la cifra elegida justo bajo el nombre, sin cambiar el tamaño de la ficha al alternar **Puntos**, **Puntos Totales** y **Valor**. Los iconos de tarjeta quedan arriba a la izquierda; balón y bota, arriba a la derecha, con un contador si corresponde.
+
+### Propuesta propia para MohaKings
+
+Como punto de partida: fondo grafito, líneas del campo tenues, una tipografía sans serif compacta y una sola tinta de acento para el selector activo. Los retratos y los nombres llevan el peso visual; no se copia la escala de notas por colores de Sofascore. Blanco y Negro se identifican también por nombre y escudo, y los sucesos por icono, no solo por color.
+
+Se mantiene la barra inferior de MohaKings, sin añadir las pestañas intermedias, los filtros extra ni los botones de la referencia. La convocatoria reutiliza el campo, pero sin marcador, selector de estadísticas ni iconos de incidencias antes de jugar. Las capturas son referencias privadas y no se incorporan al repositorio ni a la app.
+
+### Qué tomamos de los carteles de MohaKings
+
+- **Convocatoria:** el cartel funciona como anuncio. En la app, la fecha, la hora y el campo deben poder leerse sin depender de una ilustración. La hora y el lugar son datos útiles si se registran; no se rellenan con información supuesta.
+- **Alineación previa y puntos:** las dos piezas mantienen la misma formación y los mismos nombres; la segunda añade las cifras bajo cada jugador. La app conserva esa continuidad en vertical. Los puntos pueden superar 10 y no son una nota de rendimiento de Sofascore. Un **0** registrado es distinto de un dato no disponible.
+- **Identidad:** explorar escudos propios con un toro para Negro y un águila para Blanco, como en la alineación de referencia. Los violetas y naranjas de atardecer pueden concentrarse en el encabezado del próximo partido; el campo, los resultados y la clasificación conservan un fondo más sobrio para que manden los nombres y los números.
+
+Esta es una propuesta para contrastar con la maqueta local; no se trasladan los carteles, los logotipos ajenos ni los retratos reales a la interfaz.
 
 ## 7. Comprobaciones de la primera versión
 
