@@ -1,8 +1,14 @@
-import { escapeHtml, positions, teams, totalsAt } from './demo.js';
+import { escapeHtml, history as demoFixtures, positions, teams, totalsAt } from './demo.js';
 import { cards, icon, incidents, portrait, renderPitch, shield } from './presentation.js';
 
 const staticPreview = document.documentElement.hasAttribute('data-static-preview');
-const pageHref = path => path === '/' ? './' : path.slice(1) + (staticPreview ? '/' : '');
+const browserDemo = staticPreview ? await import('./browser-demo.js') : null;
+function pageHref(path) {
+  if (path === '/') return './';
+  const date = staticPreview && /^\/partidos\/(\d{4}-\d{2}-\d{2})$/.exec(path)?.[1];
+  if (date && !demoFixtures.some(match => match.date === date)) return 'partidos/?fecha=' + date;
+  return path.slice(1) + (staticPreview ? '/' : '');
+}
 
 const dateFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const shortDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -70,20 +76,22 @@ function matchPage(match) {
 async function homePage() {
   let published = [];
   try {
-    const response = await fetch(staticPreview ? 'feed.json' : '/api/carteles');
-    if (response.ok) published = await response.json();
+    if (browserDemo) published = await browserDemo.readDemoFeed();
+    else {
+      const response = await fetch('/api/carteles');
+      if (response.ok) published = await response.json();
+    }
   } catch {
     // Keep navigation available if the publications cannot be loaded.
   }
   const titles = { convocatoria: 'Convocatoria', alineacion: 'Alineación', puntos: 'Puntos' };
   const posters = published.map(poster => ({ ...poster, title: titles[poster.kind] }));
-  return `<div class="home-feed">${posters.map(({ kind, date, title, revision }, index) => {
+  return `<div class="home-feed">${posters.map(({ kind, date, title, revision, source }, index) => {
     const heading = `<time datetime="${date}">${formatDate(date, publicationDate)}</time><h2>${title}</h2>`;
     const header = kind === 'puntos'
       ? `<a class="result-link" href="${pageHref(`/partidos/${date}`)}">${heading}</a>`
       : heading;
-    const source = staticPreview ? `${kind}.webp` : `/carteles/${revision}`;
-    const image = `<img src="${source}" alt=""${index ? ' loading="lazy"' : ''}>`;
+    const image = `<img src="${source ?? `/carteles/${revision}`}" alt=""${index ? ' loading="lazy"' : ''}>`;
     return `<article class="home-poster"><header>${header}</header>
       <button class="poster-open" type="button" aria-label="Ampliar cartel de ${title.toLowerCase()}: ${formatDate(date, publicationDate)}">${image}</button>
     </article>`;
@@ -141,11 +149,13 @@ function seasonStandings(groups) {
 }
 
 const basePath = new URL(document.baseURI).pathname;
-const route = `/${location.pathname.slice(basePath.length)}`.replace(/\/(?:index\.html)?$/, '') || '/';
+const pathname = `/${location.pathname.slice(basePath.length)}`.replace(/\/(?:index\.html)?$/, '') || '/';
+const localDate = staticPreview && pathname === '/partidos' && new URLSearchParams(location.search).get('fecha');
+const route = localDate && /^\d{4}-\d{2}-\d{2}$/.test(localDate) ? `/partidos/${localDate}` : pathname;
 const needsLeague = route === '/clasificacion' || route === '/partidos' || route.startsWith('/partidos/');
-const league = needsLeague ? await fetch(staticPreview ? 'league.json' : '/api/liga')
-  .then(response => response.ok ? response.json() : null)
-  .catch(() => null) : null;
+const league = needsLeague
+  ? await (browserDemo ? browserDemo.readDemoLeague() : fetch('/api/liga').then(response => response.ok ? response.json() : null)).catch(() => null)
+  : null;
 const { players, history } = league ?? { players: [], history: [] };
 const match = history.find(match => route === `/partidos/${match.date}`);
 const tabs = [

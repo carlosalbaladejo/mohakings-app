@@ -38,6 +38,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .president-login { display: block; flex: none; border-radius: 50%; }
 .president-login img { display: block; border: 1px solid var(--accent); border-radius: inherit; object-fit: cover; object-position: center 20%; }
 .president-login:focus-visible { outline-offset: 3px; border-radius: 50%; }
+.demo-banner { margin-block: 0 16px; padding: 9px 12px; border: 1px solid #af7656; border-radius: 8px; background: #422638; color: #ffdeb9; font-size: 13px; }
+.demo-site-banner { margin-block: 12px 0; }
 main { padding-block: 21px calc(88px + env(safe-area-inset-bottom)); }
 h1, h2 { margin: 0; font-family: var(--heading); font-weight: 900; line-height: .96; letter-spacing: .012em; text-transform: uppercase; }
 h1 { margin-bottom: 16px; font-size: clamp(35px, 9.5vw, 54px); }

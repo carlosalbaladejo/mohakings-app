@@ -20,6 +20,7 @@ export function shield(side) {
 }
 
 export function portrait(player) {
+  if (player.photoUrl) return `<img class="avatar player-photo" src="${escapeHtml(player.photoUrl)}" alt="">`;
   if (player.photo) return `<img class="avatar player-photo" src="/fotos/${player.photo}" alt="">`;
   const initials = escapeHtml(player.name.slice(0, 2));
   if (player.id < 0 || player.id >= 16) return `<span class="avatar" aria-hidden="true">${initials}</span>`;
