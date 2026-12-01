@@ -103,7 +103,7 @@ h1, h2, .team, .score, .player-name, .table-player {
 .half-label { height: 29px; display: flex; align-items: center; gap: 7px; color: #f4f6e8; font-size: 12px; }
 .half-label > span:last-child { margin-left: auto; color: #d7e5d7; font-size: 11px; font-variant-numeric: tabular-nums; }
 .half-label .shield { width: 17px; }
-.formation { display: grid; grid-template-rows: repeat(4, minmax(69px, auto)); gap: 4px; }
+.formation { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(69px, auto)); gap: 4px; }
 .lineup-row { display: flex; align-items: center; justify-content: space-evenly; }
 .player { min-width: 0; max-width: 33.333%; width: 94px; display: grid; justify-items: center; align-content: center; padding: 2px 0; line-height: 1.12; text-align: center; }
 .face { position: relative; display: inline-flex; }
