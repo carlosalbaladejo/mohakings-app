@@ -1,9 +1,24 @@
 // GitHub Pages demo only. All writes stay in IndexedDB for this browser.
+import { history, players } from './demo.js';
+
 const sessionKey = 'mohakings-demo-admin:' + new URL(document.baseURI).pathname;
 const kinds = ['convocatoria', 'alineacion', 'puntos'];
 const fields = ['goals', 'assists', 'yellow', 'red'];
 let database;
-let baseline;
+const seed = {
+  players,
+  history: history.map(match => ({
+    ...match,
+    sides: match.sides.map(side => side.map(({ card, ...player }) => ({
+      ...player, yellow: Number(card === 'yellow'), red: Number(card === 'red'),
+    }))),
+  })),
+};
+const samples = [
+  { kind: 'alineacion', date: '2026-12-01' },
+  { kind: 'convocatoria', date: '2026-12-01' },
+  { kind: 'puntos', date: history[0].date },
+];
 
 const emptyState = () => ({ publications: [], results: {}, players: {} });
 
@@ -39,12 +54,6 @@ async function stateOperation(operation, write = false) {
   });
 }
 
-async function fetchSample(file) {
-  const response = await fetch(file);
-  if (!response.ok) throw new Error('No se pudieron cargar los datos de prueba.');
-  return response.json();
-}
-
 function catalog(seed, state) {
   return [...seed.players.map(player => state.players[player.id] ?? player),
     ...Object.values(state.players).filter(player => player.id >= seed.players.length)];
@@ -63,7 +72,7 @@ function leagueFor(seed, state) {
     .map(([date, sides]) => matchFor(date, sides, players));
   const dates = [...new Set([...matches.keys(), ...state.publications
     .filter(item => item.kind === 'alineacion').map(item => item.date)])].sort().reverse();
-  return { players, history, dates, standings: seed.standings };
+  return { players, history, dates, statTotals: [] };
 }
 
 function existingPublication(state, kind, date) {
@@ -79,7 +88,6 @@ function entriesFor(seed, state, date) {
 }
 
 export async function readDemoLeague(allowReadOnly = true) {
-  const seed = await (baseline ??= fetchSample('league.json'));
   try {
     return await stateOperation(state => leagueFor(seed, state));
   } catch (error) {
@@ -89,7 +97,6 @@ export async function readDemoLeague(allowReadOnly = true) {
 }
 
 export async function readDemoFeed() {
-  const samples = await fetchSample('feed.json');
   const local = await stateOperation(state => state.publications).catch(() => []);
   return [
     ...local.map(({ kind, date, image }) => ({ kind, date, source: URL.createObjectURL(image) })),
@@ -145,7 +152,6 @@ export async function demoRequest(path, body) {
     return {};
   }
   if (path === 'session') return readDemoLeague(false);
-  const seed = await (baseline ??= fetchSample('league.json'));
   if (body === undefined) {
     const query = new URLSearchParams(path.split('?')[1]);
     const kind = query.get('tipo');

@@ -1,5 +1,5 @@
 import { escapeHtml, positions, teams } from './demo.js';
-import { incidents, portrait, renderPitch } from './presentation.js';
+import { incidents, portrait, renderPitch } from './presentation.js?v=pitch-header-20261201';
 
 const staticPreview = document.documentElement.hasAttribute('data-static-preview');
 const browserDemo = staticPreview ? await import('./browser-demo.js') : null;
@@ -12,10 +12,13 @@ const logout = document.querySelector('#logout');
 const home = document.querySelector('#view-home');
 const status = document.querySelector('#admin-status');
 const preview = document.querySelector('#poster-preview');
-const { kind, date, matchDate, poster } = publicationForm.elements;
+const { kind, date, matchDate, poster, title, text } = publicationForm.elements;
+const genericFields = document.querySelector('#generic-fields');
+const imageLabel = document.querySelector('#publication-image-label');
+if (browserDemo) kind.querySelector('[value="generica"]').remove();
 const rosterEditor = document.querySelector('#rosters');
-const publishLabels = { convocatoria: 'Publicar convocatoria', alineacion: 'Publicar alineación', puntos: 'Publicar puntos' };
-const successMessages = { convocatoria: 'Convocatoria publicada.', alineacion: 'Alineación publicada.', puntos: 'Puntos publicados.' };
+const publishLabels = { convocatoria: 'Publicar convocatoria', alineacion: 'Publicar alineación', puntos: 'Publicar puntos', generica: 'Publicar' };
+const successMessages = { convocatoria: 'Convocatoria publicada.', alineacion: 'Alineación publicada.', puntos: 'Puntos publicados.', generica: 'Publicación creada.' };
 const maxImageBytes = 8 * 1024 * 1024;
 let selection = 0;
 let imageUrl;
@@ -207,10 +210,13 @@ async function loadSelection() {
   const type = kind.value;
   const points = type === 'puntos';
   const alignment = type === 'alineacion';
+  const generic = type === 'generica';
   const day = points ? matchDate.value : date.value;
-  date.closest('label').hidden = date.disabled = points;
+  date.closest('label').hidden = date.disabled = points || generic;
   matchDate.closest('label').hidden = matchDate.disabled = !points;
-  rosterEditor.hidden = points;
+  genericFields.hidden = title.disabled = text.disabled = !generic;
+  imageLabel.textContent = generic ? 'Imagen' : 'Imagen del cartel';
+  rosterEditor.hidden = points || generic;
   statsEditor.hidden = !points;
   statsEditor.replaceChildren();
   draftSides = [];
@@ -219,16 +225,17 @@ async function loadSelection() {
   status.textContent = '';
   home.hidden = true;
   poster.value = '';
+  poster.setCustomValidity('');
   showImage();
   publish.textContent = publishLabels[type];
   rosterEditor.classList.toggle('has-positions', alignment);
   rosterFields.forEach(field => {
     field.value = '';
-    field.disabled = points;
+    field.disabled = points || generic;
   });
   updateOptions();
-  publish.disabled = true;
-  if (!day) return;
+  publish.disabled = !generic;
+  if (generic || !day) return;
 
   try {
     const saved = await api(`publicacion?tipo=${type}&fecha=${day}`);
@@ -333,18 +340,23 @@ publicationForm.addEventListener('submit', async event => {
     }
     const type = kind.value;
     const points = type === 'puntos';
-    const result = await api(correcting ? 'resultado' : 'publicacion', {
+    const generic = type === 'generica';
+    const encoded = file && !correcting ? await encodeImage(file) : undefined;
+    const result = await api(correcting ? 'resultado' : 'publicacion', generic ? {
+      kind: type, title: title.value, text: text.value, poster: encoded,
+    } : {
       kind: type,
       date: points ? matchDate.value : date.value,
       roster: points ? null : rosters.map(side => side.map(field => Number(field.value))),
       stats: points ? readStats() : undefined,
-      poster: file && !correcting ? await encodeImage(file) : undefined,
+      poster: encoded,
     });
     if (result.revision) {
       poster.value = '';
       showSavedPoster(result);
       poster.required = !points;
       home.hidden = false;
+      if (generic) title.value = text.value = '';
     }
     if (points || type === 'alineacion') {
       league = await api('session');

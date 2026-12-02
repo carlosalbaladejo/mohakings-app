@@ -7,6 +7,48 @@ export const players = names.map((name, id) => ({ id, name }));
 export const positions = ['Portería', 'Defensa', 'Defensa', 'Defensa', 'Medio', 'Medio', 'Medio', 'Delantero'];
 export const teams = ['Blanco', 'Negro'];
 
+// Read each line of a points poster from its own goal toward midfield.
+const archivePitchOrder = [
+  [0, 2, 5, 7, 1, 4, 6, 3], // Blanco, goal on the right
+  [0, 1, 3, 6, 2, 4, 7, 5], // Negro, goal on the left
+];
+
+export function archivedLineup(sides) {
+  return sides.map((side, index) => archivePitchOrder[index].map((position, slot) => ({
+    ...side[position], slot,
+  })));
+}
+
+export function seasonStats(players, baseline, history, archivedRounds, since) {
+  const profiles = new Map(players.map(player => [player.id, player]));
+  const totals = new Map();
+  for (const { id, name, goals, assists } of baseline) {
+    totals.set(id, { ...(profiles.get(id) ?? { id, name, useInitials: true }), goals, assists });
+  }
+  const archivedDates = new Set(archivedRounds.map(round => round.date).filter(Boolean));
+  for (const match of history) {
+    if (baseline.length && (archivedDates.has(match.date) || (since && match.date < since))) continue;
+    for (const entry of match.sides.flat()) {
+      const profile = profiles.get(entry.id);
+      if (!profile) continue;
+      const total = totals.get(entry.id) ?? { ...profile, goals: null, assists: null };
+      for (const stat of ['goals', 'assists']) {
+        if (Number.isFinite(entry[stat])) total[stat] = (total[stat] ?? 0) + entry[stat];
+      }
+      totals.set(entry.id, total);
+    }
+  }
+  return [...totals.values()];
+}
+
+export function pointsByPosition(players, matches, position) {
+  const roleMatches = matches.map(match => {
+    const sides = match.round == null ? match.sides : archivedLineup(match.sides);
+    return { sides: sides.map(side => side.filter(player => positions[player.slot] === position)) };
+  });
+  return [...totalsAt(players, roleMatches).values()].filter(player => player.matches > 0);
+}
+
 function fixture(date, rotation, stats, goals, assists, cards = [], marketValues) {
   const sides = [players.slice(0, 8), players.slice(8)].map((squad, side) =>
     squad.map((_, slot) => {
@@ -44,13 +86,18 @@ export const history = [
 ];
 
 export function totalsAt(players, history, date) {
-  const totals = players.map(player => ({ ...player, points: 0, matches: 0, goals: 0, assists: 0 }));
-  for (const match of history.filter(match => !date || match.date <= date)) {
+  const totals = new Map(players.map(player => [player.id, {
+    ...player, points: 0, matches: 0, goals: 0, assists: 0,
+  }]));
+  for (const match of history) {
+    if (date && (!match.date || match.date > date)) continue;
     for (const player of match.sides.flat()) {
-      totals[player.id].points += player.points;
-      totals[player.id].matches++;
-      totals[player.id].goals += player.goals;
-      totals[player.id].assists += player.assists;
+      const total = totals.get(player.id);
+      if (!total) continue;
+      total.points += player.points;
+      total.matches++;
+      total.goals += player.goals ?? 0;
+      total.assists += player.assists ?? 0;
     }
   }
   return totals;

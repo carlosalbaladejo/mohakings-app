@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1e102c">
+  <meta name="theme-color" content="#09192c">
   <title>Administración · MohaKings League</title>
   <base href="../">
   <link rel="icon" href="mohakings-icon-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="mohakings-icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="admin.js"></script>
+  <link rel="stylesheet" href="styles.css?v=classification-and-publications-20261202">
+  <script type="module" src="admin.js?v=classification-and-publications-20261202"></script>
 </head>
 <body>
   <header class="masthead">
@@ -41,14 +41,19 @@
               <option value="convocatoria">Convocatoria</option>
               <option value="alineacion">Alineación</option>
               <option value="puntos">Puntos</option>
+              <option value="generica">Genérica</option>
             </select>
           </label>
           <label>Fecha del partido <input name="date" type="date" required></label>
           <label hidden>Partido <select name="matchDate" required disabled></select></label>
         </div>
+        <div id="generic-fields" class="admin-columns" hidden>
+          <label>Título <input name="title" maxlength="120" required disabled></label>
+          <label>Texto <textarea name="text" rows="5" maxlength="4000" required disabled></textarea></label>
+        </div>
         <div id="rosters" class="admin-columns"></div>
         <div id="match-stats" class="admin-columns" hidden></div>
-        <label>Imagen del cartel
+        <label><span id="publication-image-label">Imagen del cartel</span>
           <input name="poster" type="file" accept="image/jpeg,image/png,image/webp" required>
           <small>JPG, PNG o WebP · Hasta 8 MB</small>
         </label>

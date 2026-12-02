@@ -23,7 +23,7 @@ export function portrait(player) {
   if (player.photoUrl) return `<img class="avatar player-photo" src="${escapeHtml(player.photoUrl)}" alt="">`;
   if (player.photo) return `<img class="avatar player-photo" src="/fotos/${player.photo}" alt="">`;
   const initials = escapeHtml(player.name.slice(0, 2));
-  if (player.id < 0 || player.id >= 16) return `<span class="avatar" aria-hidden="true">${initials}</span>`;
+  if (player.useInitials || player.id < 0 || player.id >= 16) return `<span class="avatar" aria-hidden="true">${initials}</span>`;
   return `<span class="avatar avatar-demo" aria-hidden="true" style="--column:${player.id % 4};--row:${Math.floor(player.id / 4)}"><span>${initials}</span></span>`;
 }
 
@@ -52,7 +52,7 @@ export function renderPitch(sides, id, renderPlayer, renderMetric = () => '') {
       const rows = [players.slice(0, 1), players.slice(1, 4), players.slice(4, 7), players.slice(7)];
       if (side) rows.reverse();
       return `<section class="half ${side ? 'lower' : 'upper'}" aria-label="Alineación de ${teams[side]}">
-        <header class="half-label">${shield(side)}<strong>${teams[side]}</strong>${renderMetric(players)}<span>3–3–1</span></header>
+        <header class="half-label">${shield(side)}<strong>${teams[side]}</strong>${renderMetric(players)}</header>
         <div class="formation">${rows.map(row =>
           `<div class="lineup-row">${row.map(player => renderPlayer(player, side)).join('')}</div>`,
         ).join('')}</div>

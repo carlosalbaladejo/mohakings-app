@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#170f22",
-  "theme_color": "#1e102c",
+  "background_color": "#071222",
+  "theme_color": "#09192c",
   "icons": [
     {
       "src": "mohakings-icon-192.png",
