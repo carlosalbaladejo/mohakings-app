@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09192c">
+  <title>Administración · MohaKings League</title>
+  <base href="/">
+  <link rel="icon" href="mohakings-icon-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="mohakings-icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css?v=classification-and-publications-20261202">
+  <script type="module" src="admin.js?v=classification-and-publications-20261202"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="wordmark" href="./" aria-label="MohaKings League, inicio">
+        <img src="mohakings-icon-192.png" alt="" width="80" height="80">
+      </a>
+      <button id="logout" class="admin-secondary" type="button" hidden>Cerrar sesión</button>
+    </div>
+  </header>
+  <main class="frame admin">
+    <h1>Administración</h1>
+    <p id="admin-status" role="status" aria-live="polite"></p>
+    <form id="login" class="admin-panel" hidden>
+      <label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="admin-primary" type="submit">Entrar</button>
+    </form>
+    <nav id="admin-sections" class="admin-sections" aria-label="Administración" hidden>
+      <button type="button" class="admin-secondary" data-section="publication" aria-pressed="true">Publicaciones</button>
+      <button type="button" class="admin-secondary" data-section="player-editor" aria-pressed="false">Jugadores</button>
+    </nav>
+    <form id="publication" hidden>
+      <fieldset id="editor" class="admin-panel">
+        <legend>Publicar en Inicio</legend>
+        <div class="admin-columns">
+          <label>Publicación
+            <select name="kind">
+              <option value="convocatoria">Convocatoria</option>
+              <option value="alineacion">Alineación</option>
+              <option value="puntos">Puntos</option>
+              <option value="generica">Genérica</option>
+            </select>
+          </label>
+          <label>Fecha del partido <input name="date" type="date" required></label>
+          <label hidden>Partido <select name="matchDate" required disabled></select></label>
+        </div>
+        <div id="generic-fields" class="admin-columns" hidden>
+          <label>Título <input name="title" maxlength="120" required disabled></label>
+          <label>Texto <textarea name="text" rows="5" maxlength="4000" required disabled></textarea></label>
+        </div>
+        <div id="rosters" class="admin-columns"></div>
+        <div id="match-stats" class="admin-columns" hidden></div>
+        <label><span id="publication-image-label">Imagen del cartel</span>
+          <input name="poster" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <small>JPG, PNG o WebP · Hasta 8 MB</small>
+        </label>
+        <img id="poster-preview" alt="Vista previa del cartel" hidden>
+        <button id="publish" class="admin-primary" type="submit">Publicar convocatoria</button>
+        <button id="save-stats" class="admin-secondary" type="submit" formnovalidate hidden>Guardar estadísticas sin publicar cartel</button>
+        <a id="view-home" class="back" href="./" target="_blank" rel="noopener" hidden>Ver Inicio ↗</a>
+      </fieldset>
+    </form>
+    <form id="player-editor" hidden>
+      <fieldset id="player-fields" class="admin-panel">
+        <legend>Editar jugador</legend>
+        <label>Jugador <select name="player"></select></label>
+        <label>Nombre <input name="name" maxlength="60" required></label>
+        <label>Foto <input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <img id="photo-preview" alt="Foto del jugador" hidden>
+        <button class="admin-primary" type="submit">Guardar jugador</button>
+      </fieldset>
+    </form>
+  </main>
+  <dialog id="stat-dialog" class="admin" aria-labelledby="stat-title">
+    <form id="stat-form" autocomplete="off">
+      <header class="dialog-heading">
+        <h2 id="stat-title"></h2>
+        <button id="close-stats" class="dialog-close" type="button" aria-label="Cerrar sin guardar">×</button>
+      </header>
+      <label>Jugador <select name="replacement"></select></label>
+      <label id="new-player-label" hidden>Nombre del nuevo jugador <input name="newName" maxlength="60" disabled></label>
+      <div id="stat-values" class="stat-grid"></div>
+      <label class="late-toggle"><input data-stat="late" type="checkbox"> Llegó tarde</label>
+      <button class="admin-primary" type="submit">Guardar jugador en el partido</button>
+    </form>
+  </dialog>
+</body>
+</html>

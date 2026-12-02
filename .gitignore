@@ -1,0 +1,11 @@
+.wrangler/
+.dev.vars*
+.env*
+wrangler.production.jsonc
+*.sqlite*
+*.db
+standings-preview.json
+league-archive.json
+archive-media/
+private-data/
+docs/verification/

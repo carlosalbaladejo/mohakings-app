@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="sunset" x2="0.8" y2="1">
+      <stop stop-color="#ffce76"/>
+      <stop offset="1" stop-color="#ff76b5"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="38" height="38" rx="9" fill="url(#sunset)"/>
+  <path d="M9 15l6 4 5-7 5 7 6-4-3 13H12z" fill="#2c143e"/>
+  <path d="M15 31h10" stroke="#2c143e" stroke-width="2" stroke-linecap="round"/>
+</svg>

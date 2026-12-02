@@ -1,0 +1,4 @@
+ALTER TABLE players ADD COLUMN opening_matches INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN opening_points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN opening_value INTEGER;
+ALTER TABLE players ADD COLUMN opening_average REAL;
