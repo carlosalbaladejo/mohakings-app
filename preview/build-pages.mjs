@@ -7,11 +7,12 @@ if (!destination) throw new Error('Usage: node preview/build-pages.mjs NEW_OUTPU
 const output = resolve(destination);
 const publicFile = name => new URL(`./public/${name}`, import.meta.url);
 const runtimeFiles = [
-  'app.js', 'admin.js', 'browser-demo.js', 'demo.js', 'presentation.js', 'styles.css',
+  'app.js', 'admin.js', 'browser-demo.js', 'demo.js', 'awards.js', 'presentation.js', 'styles.css',
   'manifest.webmanifest', 'mohakings-icon-96.png', 'mohakings-icon-192.png', 'mohakings-icon-512.png',
   'escudo-blanco.png', 'escudo-negro.png', 'presi.webp', 'portraits.webp',
   'saira-condensed-900.woff2', 'saira-condensed-OFL.txt',
   'convocatoria.webp', 'alineacion.webp', 'puntos.webp',
+  'god-like-charge.webp', 'god-like-powered.webp',
 ];
 
 for (const name of [...runtimeFiles, 'index.html', 'admin.html']) {

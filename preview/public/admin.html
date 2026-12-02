@@ -9,8 +9,8 @@
   <link rel="icon" href="mohakings-icon-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="mohakings-icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=classification-and-publications-20261202">
-  <script type="module" src="admin.js?v=classification-and-publications-20261202"></script>
+  <link rel="stylesheet" href="styles.css?v=award-reveals-20261202">
+  <script type="module" src="admin.js?v=award-reveals-20261202"></script>
 </head>
 <body>
   <header class="masthead">
@@ -34,7 +34,10 @@
     </nav>
     <form id="publication" hidden>
       <fieldset id="editor" class="admin-panel">
-        <legend>Publicar en Inicio</legend>
+        <legend>Publicaciones de Inicio</legend>
+        <label id="manage-publications" hidden>Publicación existente
+          <select id="saved-post"><option value="">Nueva publicación</option></select>
+        </label>
         <div class="admin-columns">
           <label>Publicación
             <select name="kind">
@@ -52,6 +55,11 @@
           <label>Texto <textarea name="text" rows="5" maxlength="4000" required disabled></textarea></label>
         </div>
         <div id="rosters" class="admin-columns"></div>
+        <div id="award-fields" class="admin-columns" hidden>
+          <label>MVP <select name="mvp" required disabled></select></label>
+          <label>Premio adicional <select name="award" disabled></select></label>
+          <label id="award-winner" hidden>Jugador premiado <select name="winner" required disabled></select></label>
+        </div>
         <div id="match-stats" class="admin-columns" hidden></div>
         <label><span id="publication-image-label">Imagen del cartel</span>
           <input name="poster" type="file" accept="image/jpeg,image/png,image/webp" required>
@@ -60,6 +68,7 @@
         <img id="poster-preview" alt="Vista previa del cartel" hidden>
         <button id="publish" class="admin-primary" type="submit">Publicar convocatoria</button>
         <button id="save-stats" class="admin-secondary" type="submit" formnovalidate hidden>Guardar estadísticas sin publicar cartel</button>
+        <button id="delete-publication" class="admin-secondary" type="button" hidden>Borrar publicación</button>
         <a id="view-home" class="back" href="./" target="_blank" rel="noopener" hidden>Ver Inicio ↗</a>
       </fieldset>
     </form>

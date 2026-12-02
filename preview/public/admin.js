@@ -1,5 +1,6 @@
+import { awards } from './awards.js?v=award-reveals-20261202';
 import { escapeHtml, positions, teams } from './demo.js';
-import { incidents, portrait, renderPitch } from './presentation.js?v=pitch-header-20261201';
+import { incidents, portrait, renderPitch } from './presentation.js?v=award-reveals-20261202';
 
 const staticPreview = document.documentElement.hasAttribute('data-static-preview');
 const browserDemo = staticPreview ? await import('./browser-demo.js') : null;
@@ -12,8 +13,16 @@ const logout = document.querySelector('#logout');
 const home = document.querySelector('#view-home');
 const status = document.querySelector('#admin-status');
 const preview = document.querySelector('#poster-preview');
-const { kind, date, matchDate, poster, title, text } = publicationForm.elements;
+const { kind, date, matchDate, poster, title, text, mvp, award, winner } = publicationForm.elements;
 const genericFields = document.querySelector('#generic-fields');
+const awardFields = document.querySelector('#award-fields');
+const winnerLabel = document.querySelector('#award-winner');
+const savedPost = document.querySelector('#saved-post');
+const deletePublication = document.querySelector('#delete-publication');
+let posts = [];
+let editingPost;
+award.innerHTML = '<option value="">Ninguno</option>' + Object.entries(awards)
+  .map(([id, [label]]) => `<option value="${id}">${label}</option>`).join('');
 const imageLabel = document.querySelector('#publication-image-label');
 if (browserDemo) kind.querySelector('[value="generica"]').remove();
 const rosterEditor = document.querySelector('#rosters');
@@ -88,11 +97,27 @@ statValues.innerHTML = statFields.map(([key, label]) => `<label>${label}
     ${key === 'points' ? 'step="any" min="-99999" max="99999"' : 'min="0" max="999"'}>
 </label>`).join('');
 
+function syncAwardChoices() {
+  const values = [mvp.value, winner.value];
+  const options = '<option value="">Elegir jugador</option>' + draftSides.flat().map((player, index) =>
+    `<option value="${index}">${escapeHtml(player.name)}</option>`).join('');
+  [mvp, winner].forEach((input, index) => {
+    input.innerHTML = options;
+    input.value = values[index] || '';
+  });
+}
+
+function updateWinner() {
+  winnerLabel.hidden = winner.disabled = award.disabled || !award.value;
+}
+
 function drawStats() {
+  syncAwardChoices();
   statsEditor.innerHTML = renderPitch(draftSides, 'campo-admin', (player, side) => `
     <button class="player edit-player" type="button" data-side="${side}" data-slot="${player.slot}"
       aria-label="Editar ${escapeHtml(player.name)}, ${positions[player.slot]}, ${teams[side]}">
-      <span class="face">${portrait(player)}${incidents(player)}</span>
+      <span class="face">${portrait(player)}${incidents({ ...player, mvp: mvp.value === String(side * 8 + player.slot),
+        award: winner.value === String(side * 8 + player.slot) ? award.value : null })}</span>
       <span class="player-name">${escapeHtml(player.name)}</span>
       <span class="player-value">${player.points}</span>
     </button>`);
@@ -157,8 +182,11 @@ statForm.addEventListener('submit', event => {
 newName.addEventListener('input', () => newName.setCustomValidity(''));
 
 function readStats() {
-  return draftSides.map(side => side.map(({ id, newName, goals, assists, yellow, red, points, late }) =>
-    ({ id, newName, goals, assists, yellow, red, points, late })));
+  return draftSides.map((side, team) => side.map(({ id, newName, goals, assists, yellow, red, points, late }, slot) => {
+    const key = String(team * 8 + slot);
+    return { id, newName, goals, assists, yellow, red, points, late,
+      mvp: mvp.value === key, award: award.value && winner.value === key ? award.value : null };
+  }));
 }
 
 async function api(path, body) {
@@ -212,8 +240,14 @@ async function loadSelection() {
   const alignment = type === 'alineacion';
   const generic = type === 'generica';
   const day = points ? matchDate.value : date.value;
-  date.closest('label').hidden = date.disabled = points || generic;
-  matchDate.closest('label').hidden = matchDate.disabled = !points;
+  kind.disabled = Boolean(editingPost);
+  date.closest('label').hidden = points || generic;
+  date.disabled = points || generic || Boolean(editingPost);
+  matchDate.closest('label').hidden = !points;
+  matchDate.disabled = !points || Boolean(editingPost);
+  awardFields.hidden = mvp.disabled = award.disabled = !points || staticPreview;
+  award.value = mvp.value = winner.value = '';
+  updateWinner();
   genericFields.hidden = title.disabled = text.disabled = !generic;
   imageLabel.textContent = generic ? 'Imagen' : 'Imagen del cartel';
   rosterEditor.hidden = points || generic;
@@ -227,7 +261,8 @@ async function loadSelection() {
   poster.value = '';
   poster.setCustomValidity('');
   showImage();
-  publish.textContent = publishLabels[type];
+  publish.textContent = editingPost ? 'Guardar cambios' : publishLabels[type];
+  deletePublication.hidden = !editingPost;
   rosterEditor.classList.toggle('has-positions', alignment);
   rosterFields.forEach(field => {
     field.value = '';
@@ -235,6 +270,12 @@ async function loadSelection() {
   });
   updateOptions();
   publish.disabled = !generic;
+  if (generic && editingPost) {
+    title.value = editingPost.title;
+    text.value = editingPost.text;
+    poster.required = false;
+    showSavedPoster(editingPost);
+  }
   if (generic || !day) return;
 
   try {
@@ -245,13 +286,26 @@ async function loadSelection() {
       rosters.forEach((side, index) => side.forEach((field, slot) => { field.value = source.roster[index][slot]; }));
       updateOptions();
     }
-    if (points) {
+    if (points && !saved.sides) {
+      awardFields.hidden = mvp.disabled = award.disabled = true;
+      statsEditor.hidden = true;
+    }
+    if (points && saved.sides) {
       draftSides = saved.sides;
+      drawStats();
+      const slots = draftSides.flat();
+      const mvpSlot = slots.findIndex(player => player.mvp);
+      const awardSlot = slots.findIndex(player => player.award);
+      mvp.value = mvpSlot < 0 ? '' : String(mvpSlot);
+      award.value = slots[awardSlot]?.award ?? '';
+      winner.value = awardSlot < 0 ? '' : String(awardSlot);
+      updateWinner();
       drawStats();
       saveStats.hidden = !league.history.some(match => match.date === day);
       poster.required = !saved.revision;
     }
     if (saved?.revision) {
+      if (editingPost) poster.required = false;
       showSavedPoster(saved);
       status.textContent = 'Ya hay un cartel para esta fecha. Sube otro para sustituirlo.';
     } else if (source?.roster) {
@@ -263,8 +317,50 @@ async function loadSelection() {
   }
 }
 
+async function refreshPosts(revision = '') {
+  if (staticPreview) return;
+  posts = await api('publicaciones');
+  savedPost.innerHTML = '<option value="">Nueva publicación</option>' + posts.map(post =>
+    `<option value="${post.revision}">${escapeHtml(post.title ?? (publishLabels[post.kind].replace('Publicar ', '') + ' · ' + post.date))}</option>`).join('');
+  savedPost.value = revision;
+  document.querySelector('#manage-publications').hidden = false;
+}
+
+savedPost.addEventListener('change', () => {
+  editingPost = posts.find(post => post.revision === savedPost.value);
+  title.value = text.value = '';
+  if (editingPost) {
+    kind.value = editingPost.kind;
+    if (kind.value === 'puntos') {
+      if (![...matchDate.options].some(option => option.value === editingPost.date)) {
+        matchDate.add(new Option(editingPost.date, editingPost.date));
+      }
+      matchDate.value = editingPost.date;
+    } else if (editingPost.date) date.value = editingPost.date;
+  }
+  loadSelection();
+});
+award.addEventListener('change', () => { updateWinner(); drawStats(); });
+for (const input of [mvp, winner]) input.addEventListener('change', drawStats);
+deletePublication.addEventListener('click', async () => {
+  if (!editingPost || !confirm('¿Borrar la publicación de Inicio? Esto no borra el resultado del partido.')) return;
+  editor.disabled = true;
+  try {
+    await api('borrar-publicacion', { revision: editingPost.revision });
+    await refreshPosts();
+    savedPost.dispatchEvent(new Event('change'));
+    status.textContent = 'Publicación borrada.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    editor.disabled = false;
+  }
+});
+
 function showEditor(data) {
   league = data;
+  editingPost = undefined;
+  refreshPosts().catch(error => { status.textContent = error.message; });
   loginForm.hidden = true;
   sections.hidden = logout.hidden = false;
   showSection('publication');
@@ -343,22 +439,25 @@ publicationForm.addEventListener('submit', async event => {
     const generic = type === 'generica';
     const encoded = file && !correcting ? await encodeImage(file) : undefined;
     const result = await api(correcting ? 'resultado' : 'publicacion', generic ? {
-      kind: type, title: title.value, text: text.value, poster: encoded,
+      kind: type, title: title.value, text: text.value, poster: encoded, editRevision: editingPost?.revision,
     } : {
       kind: type,
       date: points ? matchDate.value : date.value,
       roster: points ? null : rosters.map(side => side.map(field => Number(field.value))),
-      stats: points ? readStats() : undefined,
+      stats: points && draftSides.length ? readStats() : undefined,
       poster: encoded,
+      editRevision: editingPost?.revision,
     });
     if (result.revision) {
       poster.value = '';
       showSavedPoster(result);
-      poster.required = !points;
+      poster.required = !points && !editingPost;
+      await refreshPosts(editingPost ? result.revision : '');
+      editingPost = posts.find(post => post.revision === savedPost.value);
       home.hidden = false;
-      if (generic) title.value = text.value = '';
+      if (generic && !editingPost) title.value = text.value = '';
     }
-    if (points || type === 'alineacion') {
+    if ((points && draftSides.length) || type === 'alineacion') {
       league = await api('session');
       fillMatches();
       if (points) {
@@ -369,7 +468,7 @@ publicationForm.addEventListener('submit', async event => {
         fillPlayers();
       }
     }
-    status.textContent = correcting ? 'Estadísticas guardadas.' : successMessages[type];
+    status.textContent = correcting ? 'Estadísticas guardadas.' : editingPost ? 'Cambios guardados.' : successMessages[type];
   } catch (error) {
     status.textContent = error.message;
   } finally {

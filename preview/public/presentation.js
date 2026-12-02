@@ -1,3 +1,4 @@
+import { awards, mvpAward } from './awards.js?v=fumao-20261202';
 import { escapeHtml, teams } from './demo.js';
 
 const paths = {
@@ -35,9 +36,24 @@ export function cards(player) {
     </span>`).join('');
 }
 
-export function incidents(player) {
+export function awardGlyph(key, symbol) {
+  if (key === 'fat-ass') return '<span class="award-backside" aria-hidden="true"><i></i><i></i></span>';
+  return `<span class="award-glyph award-glyph--${key}" aria-hidden="true">${symbol}</span>`;
+}
+
+export function incidents(player, interactiveAwards = false) {
   const stats = [[player.goals, 'ball', 'gol', 'goles'], [player.assists, 'boot', 'asistencia', 'asistencias']];
+  const badges = [];
+  if (player.mvp) badges.push(['mvp', mvpAward]);
+  if (Object.hasOwn(awards, player.award)) badges.push([player.award, awards[player.award]]);
   return `
+    ${badges.length ? `<span class="player-awards">${badges.map(([key, [label, symbol]]) => {
+      const badge = `<span class="award-medallion">${awardGlyph(key, symbol)}</span>`;
+      return interactiveAwards
+        ? `<button class="award-trigger" type="button" data-award="${key}" aria-haspopup="dialog"
+             aria-label="${label}: ${escapeHtml(player.name)}" title="${label}">${badge}</button>`
+        : `<span role="img" aria-label="${label}" title="${label}">${badge}</span>`;
+    }).join('')}</span>` : ''}
     ${player.late ? `<span class="late-penalty" role="img" aria-label="Sanción por llegar tarde" title="Sanción por llegar tarde">${icon('hourglass', 13)}</span>` : ''}
     ${player.yellow || player.red ? `<span class="player-card">${cards(player)}</span>` : ''}
     <span class="player-events">${stats.filter(([count]) => count).map(([count, glyph, singular, plural]) =>

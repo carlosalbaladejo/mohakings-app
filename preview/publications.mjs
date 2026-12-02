@@ -1,3 +1,4 @@
+import { invalidAwards, validAwards } from './public/awards.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -51,6 +52,10 @@ const feed = database.prepare(`
   SELECT kind, CASE WHEN kind != 'generica' THEN date END AS date, revision, title, body AS text
   FROM publications ORDER BY COALESCE(publication_order, rowid) DESC
 `);
+const readPost = database.prepare('SELECT kind, date, revision, title, body FROM publications WHERE revision = ?');
+const editPost = database.prepare(`UPDATE publications SET roster = ?, title = ?, body = ?, image = ?,
+  image_type = ?, revision = ? WHERE revision = ?`);
+const deletePost = database.prepare('DELETE FROM publications WHERE revision = ?');
 const readImage = database.prepare('SELECT image, image_type FROM publications WHERE revision = ?');
 const readPhoto = database.prepare('SELECT image, image_type FROM player_edits WHERE revision = ?');
 const readRoster = database.prepare('SELECT roster, revision FROM publications WHERE kind = ? AND date = ?');
@@ -157,20 +162,21 @@ function validStats(stats) {
 function persistResult(date, entries, stats) {
   const marketValues = new Map(entries.flat().map(player => [player.id, player.marketValue]));
   let newId = nextPlayerId.get(firstNewId, firstNewId).id;
-  const sides = stats.map(side => side.map(({ id, newName, goals, assists, yellow, red, points, late }, slot) => {
+  const sides = stats.map(side => side.map(({ id, newName, goals, assists, yellow, red, points, late, mvp, award }, slot) => {
     if (newName !== undefined) {
       id = newId++;
       savePlayer.run(id, newName.trim(), null, null, null);
     }
-    return { id, slot, marketValue: marketValues.get(id) ?? null, goals, assists, yellow, red, points, late };
+    return { id, slot, marketValue: marketValues.get(id) ?? null, goals, assists, yellow, red, points, late, ...(mvp ? { mvp } : {}), ...(award ? { award } : {}) };
   }));
   saveResult.run(date, JSON.stringify(sides));
 }
 
-function saveMatchPublication({ date, entries, stats, kind, roster, image, type, revision }) {
+function saveMatchPublication({ date, entries, stats, kind, roster, image, type, revision, previous }) {
   database.exec('BEGIN IMMEDIATE');
   try {
-    if (revision) save.run(kind, date, JSON.stringify(entries ? null : roster), image, type, revision, null, null);
+    if (previous) editPost.run(JSON.stringify(entries ? null : roster), null, null, image, type, revision, previous);
+    else if (revision) save.run(kind, date, JSON.stringify(entries ? null : roster), image, type, revision, null, null);
     if (entries) persistResult(date, entries, stats);
     database.exec('COMMIT');
   } catch (error) {
@@ -275,10 +281,12 @@ export async function servePublications(request, response, path) {
     sessions.delete(token);
     return json(response, 200, {}, { 'Set-Cookie': cookie('', 0) });
   }
+  if (path === '/api/admin/publicaciones' && method === 'GET') return json(response, 200, feed.all().map(publicationFeedItem));
   const publicationPath = '/api/admin/publicacion';
   const playerPath = '/api/admin/jugador';
   const resultPath = '/api/admin/resultado';
-  if (![publicationPath, playerPath, resultPath].includes(path)) return json(response, 404, { error: 'Página no encontrada.' });
+  const deletePath = '/api/admin/borrar-publicacion';
+  if (![publicationPath, playerPath, resultPath, deletePath].includes(path)) return json(response, 404, { error: 'Página no encontrada.' });
   if (path === publicationPath && method === 'GET') {
     const query = new URLSearchParams(request.url.split('?')[1]);
     const kind = query.get('tipo');
@@ -287,7 +295,8 @@ export async function servePublications(request, response, path) {
     const publication = readRoster.get(kind, date);
     if (kind === 'puntos') {
       const entries = resultEntries(date);
-      if (!entries) return json(response, 404, { error: 'No hay alineación para esa fecha.' });
+      if (!entries) return publication ? json(response, 200, { revision: publication.revision }) :
+        json(response, 404, { error: 'No hay alineación para esa fecha.' });
       return json(response, 200, { ...formatMatch(date, entries, catalog()), revision: publication?.revision ?? null });
     }
     return json(response, 200, publication ? { roster: JSON.parse(publication.roster), revision: publication.revision } : null);
@@ -300,7 +309,18 @@ export async function servePublications(request, response, path) {
   } catch (error) {
     return json(response, 400, { error: error.message });
   }
-  const { kind, date, roster, poster, stats, id, name, photo } = payload ?? {};
+  const { kind, date, roster, poster, stats, id, name, photo, editRevision } = payload ?? {};
+  if (path === deletePath) {
+    if (typeof payload?.revision !== 'string' || !deletePost.run(payload.revision).changes) {
+      return json(response, 404, { error: 'No se encontró la publicación.' });
+    }
+    return json(response, 200, {});
+  }
+  const editing = path === publicationPath && typeof editRevision === 'string';
+  const previous = editing ? readPost.get(editRevision) : null;
+  if (editing && (!previous || previous.kind !== kind || (kind !== 'generica' && previous.date !== date))) {
+    return json(response, 409, { error: 'La publicación ha cambiado. Vuelve a abrirla.' });
+  }
   if (path === playerPath) {
     const cleanName = typeof name === 'string' ? name.trim() : '';
     if (!isPlayer(id) || !cleanName || cleanName.length > 60) {
@@ -318,13 +338,15 @@ export async function servePublications(request, response, path) {
   if (path === publicationPath && kind === 'generica') {
     const fields = genericFields(payload);
     if (!fields) return json(response, 400, { error: genericFieldsError });
-    const image = typeof poster === 'string' ? Buffer.from(poster, 'base64') : Buffer.alloc(0);
+    const image = typeof poster === 'string' ? Buffer.from(poster, 'base64') :
+      previous ? Buffer.from(readImage.get(editRevision).image) : Buffer.alloc(0);
     const type = imageType(image);
     if (!type || image.length > maxImageBytes) {
       return json(response, 400, { error: 'Adjunta una imagen JPG, PNG o WebP de hasta 8 MB.' });
     }
-    const revision = randomBytes(16).toString('hex');
-    save.run(kind, revision, 'null', image, type, revision, fields.title, fields.text);
+    const revision = previous && poster == null ? editRevision : randomBytes(16).toString('hex');
+    if (previous) editPost.run('null', fields.title, fields.text, image, type, revision, editRevision);
+    else save.run(kind, revision, 'null', image, type, revision, fields.title, fields.text);
     return json(response, 201, { revision });
   }
 
@@ -332,10 +354,14 @@ export async function servePublications(request, response, path) {
   if (!validDate(date) || (!correction && !kinds.includes(kind))) {
     return json(response, 400, { error: 'Selecciona un tipo y una fecha válidos.' });
   }
-  const points = correction || kind === 'puntos';
+  const posterOnly = kind === 'puntos' && previous && stats == null;
+  const points = correction || (kind === 'puntos' && !posterOnly);
   const entries = points ? resultEntries(date) : null;
   if (points && (!entries || !validStats(stats))) {
     return json(response, 400, { error: 'Comprueba la alineación y las estadísticas de cada jugador.' });
+  }
+  if (points && !validAwards(stats.flat(), !correction || entries.flat().some(player => player.mvp))) {
+    return json(response, 400, { error: invalidAwards });
   }
   if (correction) {
     if (!baselineMatches.has(date) && !readResult.get(date)) {
@@ -344,17 +370,17 @@ export async function servePublications(request, response, path) {
     saveMatchPublication({ date, entries, stats });
     return json(response, 200, {});
   }
-  if (!points && !readTeamIds(roster)) {
+  if (!points && !posterOnly && !readTeamIds(roster)) {
     return json(response, 400, { error: 'Selecciona ocho jugadores distintos por equipo, sin repetir entre equipos.' });
   }
-  const existing = points && readRoster.get(kind, date);
+  const existing = previous ?? (points && readRoster.get(kind, date));
   const image = typeof poster === 'string' ? Buffer.from(poster, 'base64') :
-    poster == null && existing ? readImage.get(existing.revision).image : Buffer.alloc(0);
+    poster == null && existing ? Buffer.from(readImage.get(existing.revision).image) : Buffer.alloc(0);
   const type = imageType(image);
   if (!type || image.length > maxImageBytes) {
     return json(response, 400, { error: 'Adjunta una imagen JPG, PNG o WebP de hasta 8 MB.' });
   }
-  const revision = randomBytes(16).toString('hex');
-  saveMatchPublication({ date, entries, stats, kind, roster, image, type, revision });
+  const revision = previous && poster == null ? editRevision : randomBytes(16).toString('hex');
+  saveMatchPublication({ date, entries, stats, kind, roster, image, type, revision, previous: previous?.revision });
   return json(response, 201, { revision });
 }

@@ -9,8 +9,8 @@
   <link rel="icon" href="mohakings-icon-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="mohakings-icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=classification-and-publications-20261202">
-  <script type="module" src="app.js?v=classification-and-publications-20261202"></script>
+  <link rel="stylesheet" href="styles.css?v=wall-center-20261202">
+  <script type="module" src="app.js?v=fumao-title-20261202"></script>
 </head>
 <body>
   <header class="masthead">
@@ -29,6 +29,17 @@
   <dialog id="poster-viewer" aria-label="Cartel ampliado">
     <form method="dialog"><button class="dialog-close" type="submit" aria-label="Cerrar cartel" autofocus>×</button></form>
     <img alt="">
+  </dialog>
+  <dialog id="award-viewer" aria-labelledby="award-title">
+    <div class="award-panel">
+      <form method="dialog"><button class="dialog-close" type="submit" aria-label="Cerrar premio" autofocus>×</button></form>
+      <div class="award-stage" aria-hidden="true">
+        <div class="award-halo"></div>
+        <div class="award-object"></div>
+        <div class="award-sparks"><i>✦</i><i>✦</i><i>✧</i><i>✦</i><i>✧</i><i>✦</i></div>
+      </div>
+      <h2 id="award-title"></h2>
+    </div>
   </dialog>
   <noscript>Activa JavaScript para consultar esta maqueta.</noscript>
 </body>

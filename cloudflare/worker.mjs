@@ -1,3 +1,4 @@
+import { invalidAwards, validAwards } from '../preview/public/awards.js';
 import { genericFields, genericFieldsError, publicationFeedItem } from '../shared/publication.mjs';
 
 const kinds = ['convocatoria', 'alineacion', 'puntos'];
@@ -277,12 +278,12 @@ function saveMatchStatements(db, date, entries, stats, players) {
   const market = new Map(entries.flat().map(player => [player.id, player.marketValue]));
   const statements = [];
   let nextId = players.at(-1).id + 1;
-  const sides = stats.map(side => side.map(({ id, newName, goals, assists, yellow, red, points, late }, slot) => {
+  const sides = stats.map(side => side.map(({ id, newName, goals, assists, yellow, red, points, late, mvp, award }, slot) => {
     if (newName !== undefined) {
       id = nextId++;
       statements.push(db.prepare('INSERT INTO players (id, name) VALUES (?, ?)').bind(id, newName.trim()));
     }
-    return { id, slot, marketValue: market.get(id) ?? null, goals, assists, yellow, red, points, late };
+    return { id, slot, marketValue: market.get(id) ?? null, goals, assists, yellow, red, points, late, ...(mvp ? { mvp } : {}), ...(award ? { award } : {}) };
   }));
   statements.push(db.prepare('INSERT INTO matches VALUES (?, ?) ON CONFLICT(date) DO UPDATE SET sides = excluded.sides')
     .bind(date, JSON.stringify(sides)));
@@ -290,7 +291,7 @@ function saveMatchStatements(db, date, entries, stats, players) {
 }
 
 async function savePublication(db, payload, correction) {
-  const { kind, date, roster, poster, stats } = payload;
+  const { kind, date, roster, poster, stats, editRevision } = payload;
   if (!validDate(date) || (!correction && !kinds.includes(kind))) fail(400, 'Selecciona un tipo y una fecha válidos.');
   const points = correction || kind === 'puntos';
   const [rosterRows, saved, alignment, previous] = await db.batch([
@@ -302,6 +303,7 @@ async function savePublication(db, payload, correction) {
   const entries = points ? entriesFor(match, alignment.results[0]) : null;
   if (correction && !match) fail(400, 'Publica primero el resultado del partido.');
   if (points && (!entries || !validStats(stats, ids))) fail(400, 'Comprueba la alineación y las estadísticas de cada jugador.');
+  if (points && !validAwards(stats.flat(), !correction || entries.flat().some(player => player.mvp))) fail(400, invalidAwards);
   if (!points && !validRoster(roster, ids)) fail(400, 'Selecciona ocho jugadores distintos por equipo, sin repetir entre equipos.');
 
   const statements = points ? saveMatchStatements(db, date, entries, stats, players) : [];
@@ -310,6 +312,10 @@ async function savePublication(db, payload, correction) {
     return json({});
   }
   const existing = previous.results[0];
+  if (typeof editRevision === 'string') {
+    if (existing?.revision !== editRevision) fail(409, 'La publicación ha cambiado. Vuelve a abrirla.');
+    return updatePost(db, editRevision, { roster: points ? null : JSON.stringify(roster), poster }, statements);
+  }
   const nextOrder = '(SELECT COALESCE(MAX(publication_order), 0) + 1 FROM publications)';
   if (points && poster == null && existing) {
     statements.push(db.prepare(`UPDATE publications SET publication_order = ${nextOrder}
@@ -335,6 +341,11 @@ async function savePublication(db, payload, correction) {
 async function saveGenericPublication(db, input) {
   const fields = genericFields(input);
   if (!fields) fail(400, genericFieldsError);
+  if (typeof input.editRevision === 'string') {
+    const row = await db.prepare("SELECT 1 FROM publications WHERE kind = 'generica' AND revision = ?").bind(input.editRevision).first();
+    if (!row) fail(409, 'La publicación ha cambiado. Vuelve a abrirla.');
+    return updatePost(db, input.editRevision, { ...fields, poster: input.poster });
+  }
   const revision = randomHex(16);
   await commitPublication(db, [
     ...mediaStatements(db, revision, readImage(input.poster)),
@@ -344,6 +355,41 @@ async function saveGenericPublication(db, input) {
     `).bind(revision, revision, fields.title, fields.text),
   ]);
   return json({ revision }, 201);
+}
+
+async function listPosts(db) {
+  const { results } = await db.prepare(`SELECT kind, date, revision, title, body AS text
+    FROM publications ORDER BY publication_order DESC`).all();
+  return results.map(publicationFeedItem);
+}
+
+async function updatePost(db, previous, { roster = null, title = null, text = null, poster }, statements = []) {
+  const revision = poster == null ? previous : randomHex(16);
+  if (poster != null) statements.push(...mediaStatements(db, revision, readImage(poster)));
+  // A stale revision must roll back the entire batch, including match and image writes.
+  statements.push(db.prepare(`INSERT INTO publications (kind, date, revision, publication_order)
+    SELECT 'convocatoria', '', NULL, 0 WHERE NOT EXISTS (SELECT 1 FROM publications WHERE revision = ?)`).bind(previous));
+  statements.push(db.prepare(`UPDATE publications SET roster = ?, title = ?, body = ?, revision = ?
+    WHERE revision = ?`).bind(roster, title, text, revision, previous));
+  if (revision !== previous) statements.push(db.prepare('DELETE FROM media WHERE revision = ?').bind(previous));
+  try {
+    await commitPublication(db, statements);
+  } catch (error) {
+    if (String(error).includes('NOT NULL constraint failed: publications.revision')) fail(409, 'La publicación ha cambiado. Vuelve a abrirla.');
+    throw error;
+  }
+  return json({ revision }, 201);
+}
+
+async function deletePost(db, input) {
+  if (typeof input.revision !== 'string') fail(404, 'No se encontró la publicación.');
+  const results = await db.batch([
+    db.prepare('DELETE FROM media WHERE revision = ? AND EXISTS (SELECT 1 FROM publications WHERE revision = ?)')
+      .bind(input.revision, input.revision),
+    db.prepare('DELETE FROM publications WHERE revision = ? RETURNING revision').bind(input.revision),
+  ]);
+  if (!results[1].results.length) fail(404, 'No se encontró la publicación.');
+  return json({});
 }
 
 async function commitPublication(db, statements) {
@@ -384,13 +430,15 @@ async function admin(request, env, url) {
   if (action === 'login' && method === 'POST') return login(request, env);
   const hash = await requireSession(request, env.DB);
   if (action === 'session' && method === 'GET') return json(await league(env.DB, true));
+  if (action === 'publicaciones' && method === 'GET') return json(await listPosts(env.DB));
   if (action === 'publicacion' && method === 'GET') return editPublication(env.DB, searchParams);
   if (action === 'logout' && method === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run();
     return json({}, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
-  if (method === 'POST' && ['jugador', 'publicacion', 'resultado'].includes(action)) {
+  if (method === 'POST' && ['jugador', 'publicacion', 'resultado', 'borrar-publicacion'].includes(action)) {
     const input = await parseBody(request, Math.ceil(maxImageBytes / 3) * 4 + 32768) ?? {};
+    if (action === 'borrar-publicacion') return deletePost(env.DB, input);
     if (action === 'jugador') return editPlayer(env.DB, input);
     if (action === 'publicacion' && input.kind === 'generica') return saveGenericPublication(env.DB, input);
     return savePublication(env.DB, input, action === 'resultado');

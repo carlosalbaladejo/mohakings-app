@@ -33,6 +33,8 @@ En el directorio de estado local, `league-archive.json` y `archive-media/` puede
 
 En **Publicaciones → Genérica**, el administrador puede publicar un título, texto e imagen sin asociarlos a ningún partido. Inicio muestra esos tres elementos en ese orden.
 
+El selector **Publicación existente** permite editar o borrar los carteles publicados desde el panel. Editar no cambia el orden en Inicio; borrar un cartel de Puntos no borra el resultado del partido. Al publicar Puntos hay que elegir un MVP. Se puede conceder, además, un único premio adicional del partido, incluso al mismo jugador.
+
 El servidor genera la contraseña local la primera vez y la guarda en `~/.local/state/mohakings-preview/admin-password`. La base SQLite de la maqueta queda junto a ella, fuera del repositorio. Usa `MOHAKINGS_STATE_DIR` para aislar las pruebas. El acceso de la maqueta es solo local; no es la autenticación prevista para Cloudflare.
 
 ## Cloudflare Workers

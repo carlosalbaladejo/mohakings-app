@@ -96,6 +96,12 @@ for (const environment of ['local', ...(workerUrl ? ['worker'] : [])]) {
     const date = '2099-07-14';
     await data(publish, { kind: 'alineacion', date, roster: sides, poster }, cookie, 201);
     const stats = sides.map(side => side.map(id => ({ id, goals: 1, assists: 0, yellow: 0, red: 0, late: false, points: 4 })));
+    assert.equal((await call(publish, { kind: 'puntos', date, stats, poster }, cookie)).status, 400);
+    stats[0][0].mvp = true;
+    stats[0][0].award = 'the-wall';
+    stats[1][0].award = 'god-like';
+    assert.equal((await call(publish, { kind: 'puntos', date, stats, poster }, cookie)).status, 400);
+    delete stats[1][0].award;
     const points = await data(publish, { kind: 'puntos', date, stats, poster }, cookie, 201);
     stats[0][0].goals = 3;
     stats[0][0].points = 9;
@@ -104,6 +110,18 @@ for (const environment of ['local', ...(workerUrl ? ['worker'] : [])]) {
     assert.deepEqual(saved.score, [10, 8]);
     assert.equal(saved.sides[0][0].points, 9);
     assert.equal((await data('/api/carteles'))[0].revision, points.revision);
+    assert.equal(saved.sides[0][0].mvp, true);
+    assert.equal(saved.sides[0][0].award, 'the-wall');
+    const changed = await data(publish, { kind: 'generica', editRevision: generic.revision, title: 'Editado', text: 'Nuevo texto' }, cookie, 201);
+    assert.equal(changed.revision, generic.revision);
+    const editedFeed = await data('/api/carteles');
+    assert.equal(editedFeed.find(post => post.revision === generic.revision).title, 'Editado');
+    assert.equal(editedFeed[0].revision, points.revision);
+    for (const revision of [generic.revision, points.revision]) {
+      await data('/api/admin/borrar-publicacion', { revision }, cookie);
+      assert.equal((await call('/carteles/' + revision)).status, 404);
+    }
+    assert((await data('/api/liga')).history.some(match => match.date === date));
     await data('/api/admin/logout', {}, cookie);
     assert.equal((await call(publish, payload, cookie)).status, 401);
   });

@@ -1,5 +1,6 @@
 import { archivedLineup, escapeHtml, history as demoFixtures, pointsByPosition, positions, seasonStats, teams, totalsAt } from './demo.js';
-import { cards, icon, incidents, portrait, renderPitch, shield } from './presentation.js?v=pitch-header-20261201';
+import { awardGlyph, cards, icon, incidents, portrait, renderPitch, shield } from './presentation.js?v=fumao-20261202';
+import { awards, mvpAward } from './awards.js?v=fumao-20261202';
 
 const staticPreview = document.documentElement.hasAttribute('data-static-preview');
 const browserDemo = staticPreview ? await import('./browser-demo.js') : null;
@@ -36,7 +37,7 @@ function playerCell(player, accumulated) {
   const points = pointsFormat.format(player.points);
   const total = pointsFormat.format(accumulated.get(player.id).points);
   return `<div class="player" aria-label="${escapeHtml(player.name)}, ${positions[player.slot]}">
-    <span class="face">${portrait(player)}${incidents(player)}${player.mvp ? '<span class="player-mvp">MVP</span>' : ''}</span>
+    <span class="face">${portrait(player)}${incidents(player, true)}</span>
     <span class="player-name">${escapeHtml(player.name)}</span>
     <span class="player-value" data-points="${points}" data-total="${total}" data-value="${formatValue(player.marketValue)}">${points}</span>
   </div>`;
@@ -449,6 +450,45 @@ viewer.addEventListener('click', event => {
   if (event.target === viewer) viewer.close();
 });
 viewer.addEventListener('close', () => viewer.querySelector('img').removeAttribute('src'));
+
+const awardDialog = document.querySelector('#award-viewer');
+const awardObject = awardDialog.querySelector('.award-object');
+const awardTitle = awardDialog.querySelector('#award-title');
+const godLikeFrames = ['god-like-charge.webp', 'god-like-powered.webp'];
+const awardProps = {
+  'the-wall': `<span class="award-wall">${'<i></i>'.repeat(7)}</span>`,
+  fumao: `<span class="award-cannabis-leaf">${'<i></i>'.repeat(7)}</span>${awardGlyph('fumao', '')}`,
+  'god-like': `<span class="award-powerup">
+    <img class="award-charge" src="${godLikeFrames[0]}" alt="">
+    <img class="award-powered" src="${godLikeFrames[1]}" alt="">
+    <span class="award-shreds"><i></i><i></i><i></i><i></i></span>
+  </span>`,
+};
+if (main.querySelector('.award-trigger[data-award="god-like"]')) {
+  for (const src of godLikeFrames) {
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'image';
+    preload.href = src;
+    document.head.append(preload);
+  }
+}
+main.querySelector('.pitch')?.addEventListener('click', event => {
+  const button = event.target.closest('.award-trigger');
+  if (!button) return;
+
+  const { award } = button.dataset;
+  const [label, symbol] = award === 'mvp' ? mvpAward : awards[award];
+  const name = button.closest('.player').querySelector('.player-name').textContent;
+  const title = { mvp: 'el MVP', fumao: 'un fumao' }[award] ?? label;
+  awardTitle.textContent = `${name} es ${title}`;
+  awardDialog.dataset.award = award;
+  awardObject.innerHTML = awardProps[award] ?? awardGlyph(award, symbol);
+  awardDialog.showModal();
+});
+awardDialog.addEventListener('click', event => {
+  if (event.target === awardDialog) awardDialog.close();
+});
 
 const fragment = document.getElementById(location.hash.slice(1));
 if (fragment) fragment.scrollIntoView();
